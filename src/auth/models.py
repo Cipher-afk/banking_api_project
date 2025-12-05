@@ -4,14 +4,15 @@ from datetime import datetime
 class User(BaseModel):
     first_name:str
     last_name:str
-    username:str
     email:str
+    transaction_pin:int
     password:str = Field(min_length=6) 
     
 class UserResponse(BaseModel):
-    username:str
     email:str
+    account_balance:int
     date_created:datetime
+    transaction_pin:int
 
 class UserUpdate(BaseModel):
     first_name:str
