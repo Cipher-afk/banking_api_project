@@ -1,4 +1,4 @@
-from fastapi import APIRouter,Depends
+from fastapi import APIRouter,Depends,HTTPException
 from banking_operations.models import *
 from dependencies.authoriztion import AccessTokenBearer,RefreshTokenBearer
 from auth.service import UserService
@@ -22,6 +22,7 @@ async def get_account_info(deposit:Deposit,token_data:dict = Depends(AccessToken
     pin = deposit_data['pin']
     try:
         await banking_service.deposit(users_email=email,pin=pin,amount=amount,session=session)
+        transaction = await banking_service.save_transactions(transaction_type="Deposit",amount_transferred=amount,receivers_email=email,session=session)
         return JSONResponse(
             content={
                 "Success":True,
@@ -54,6 +55,10 @@ async def transfer_amount(transfer_info:Transfer,session:AsyncSession = Depends(
                 amount=amount,
                 session=session
                 )
+            transaction = await banking_service.save_transactions(transaction_type="Transfer"
+                                                                ,amount_transferred=amount,
+                                                                  receivers_email=receivers_email,
+                                                                  session=session)
             return JSONResponse(content={
                 "message":f"{amount} Transfer Successful",
                 "receivers_email":receivers_email
@@ -67,7 +72,20 @@ async def transfer_amount(transfer_info:Transfer,session:AsyncSession = Depends(
                 }
             )
 
-# @router.get("/transaction_history",response_model=TransactionResponse)
-# async def get_transaction_history(token_data:dict = Depends(AccessTokenBearer)):
-#     pass
+@router.get("/transaction_history",response_model=List[Transactions])
+async def get_transaction_history(session:AsyncSession=Depends(get_session),token_data:dict = Depends(AccessTokenBearer())):
+    transactions = await banking_service.get_transactions(session=session)
+    if not transactions:
+        raise HTTPException(status_code=404,detail="Transactions not found")
+    return transactions
+
+@router.post("/get_transaction",response_model=List[Transactions])
+async def get_transaction_by_date(transact_info:GetTransaction,session:AsyncSession = Depends(get_session),token_data:dict = Depends(AccessTokenBearer())):
+    transaction = await banking_service.get_transaction(transact_info=transact_info,session=session)
+    if transaction is None:
+        raise HTTPException(status_code=404,detail="No Transaction made on this date".title())
+    return transaction
+    
+
+
 

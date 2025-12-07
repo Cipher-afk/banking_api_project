@@ -4,6 +4,8 @@ from auth.db_models import User
 from fastapi import HTTPException,status
 from auth.service import UserService
 from fastapi.responses import JSONResponse 
+from banking_operations.db_models import Transactions
+from banking_operations.models import GetTransaction
 
 service = UserService()
 
@@ -35,6 +37,35 @@ class BankingService:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,detail="User not found")
         user.account_balance+=amount
         await session.commit()
+
+    async def save_transactions(self,transaction_type:str,amount_transferred:int,receivers_email:str,session:AsyncSession):
+        transaction = Transactions()
+        transaction.amount_transfered = amount_transferred
+        transaction.receivers_email = receivers_email
+        if type is not "Deposit":
+            transaction.type = transaction_type
+        print(f"Type-Received:{transaction_type}")
+        session.add(transaction)
+        await session.commit()
+        return transaction
+    
+    async def get_transaction(self,transact_info:GetTransaction,session:AsyncSession):
+        transact_data = transact_info.model_dump()
+        month:str = transact_data['month'].title()
+        year:int = transact_data['year']
+        date = f"{month} {year}"
+        statement = select(Transactions).where(Transactions.date_transfered == date)
+        result = await session.execute(statement=statement)
+        transaction = result.scalars().all()
+        return transaction
+    
+    async def get_transactions(self,session:AsyncSession):
+        statement = select(Transactions)
+        result = await session.execute(statement)
+        transactions = result.scalars().all()
+        return transactions
+
+
 
         
     

@@ -19,7 +19,9 @@ class Deposit(BaseModel):
     amount:int
     pin:int
 
-class TransactionResponse(BaseModel):
-    transactions:List[Transactions]
+
+class GetTransaction(BaseModel):
+    month:str
+    year:int
 
 

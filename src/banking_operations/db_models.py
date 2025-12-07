@@ -11,13 +11,14 @@ class Transactions(SQLModel,table=True):
        default=str(uuid.uuid4()),
        primary_key = True
     ))
-    senders_bank:str
-    receivers_bank:str
+    senders_bank:str = Field(default="Kubank")
+    receivers_bank:str = Field(default="Kubank")
     amount_transfered:int
     receivers_email:str
-    date_transfered:datetime = Field(sa_column=Column(
-        DATETIME,
+    type:str = Field(default="Deposit")
+    date_transfered:str = Field(sa_column=Column(
+        String,
         nullable=False,
-        default = datetime.now()
+        default = datetime.strftime(datetime.now(),"%B %Y")
     ))
 
