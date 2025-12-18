@@ -64,16 +64,17 @@ def create_tokens(userdata: dict, refresh: bool = False, expiry: datetime = None
 
 
 def create_safe_token(data: dict):
-    token = serializer.dumps(obj=data, salt="email verification")
+    token = serializer.dumps(obj=data, salt="email verifier")
+    # Salt cannot be anything bro your salt has to be the same for your serializer and dumps
     return token
 
 
 def decode_safe_token(token: str):
     try:
-        token_data = serializer.loads(token, max_age=3600)
+        token_data = serializer.loads(token)
         return token_data
     except Exception as e:
-        logging.exception(e)
+        logging.error(str(e))
         return None
 
 
@@ -92,3 +93,11 @@ def send_transaction_message(
     body = f"<p>{transaction_type} amount of {amount} sent successfully to: {receivers_email}"
     message = create_message(recipents=[user.email], subject=subject, body=body)
     return message
+
+
+if __name__ == "__main__":
+    token = create_safe_token({"email": "ajaokudos34@gmail.com"})
+    print(token)
+    print("decoding......")
+    token_data = decode_safe_token(token=token)
+    print(token_data)
