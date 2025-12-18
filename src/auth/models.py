@@ -30,3 +30,8 @@ class UserUpdate(BaseModel):
 class UserLogin(BaseModel):
     email: EmailStr
     password: str
+
+
+class ResetPassword(BaseModel):
+    new_password: str
+    confirm_password: str

@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, status, BackgroundTasks
-from .models import User, UserResponse, UserLogin, UserUpdate
+from .models import User, UserResponse, UserLogin, UserUpdate, ResetPassword
 from sqlalchemy.ext.asyncio import AsyncSession
 from database.database_conn import get_session
 from .service import UserService
@@ -10,6 +10,7 @@ from utils import (
     create_safe_token,
     decode_safe_token,
     send_verification_message,
+    hash_password,
 )
 from fastapi.responses import JSONResponse
 from datetime import datetime, timedelta
@@ -123,6 +124,57 @@ async def verify_token(token: str, session: AsyncSession = Depends(get_session))
         user=User, info={"is_verified": "true"}, session=session
     )
     return response
+
+
+@router.post("/password_reset")
+async def reset_password(
+    password: str,
+    bg: BackgroundTasks,
+    token_data: dict = Depends(AccessTokenBearer()),
+    session: AsyncSession = Depends(get_session),
+):
+    email = token_data["user"]["email"]
+    if email is None:
+        raise UserNotFound()
+    user = await service.get_user_by_email(email, session=session)
+    password_hash = user.password_hash
+    if verify_password(password=password, password_hash=password_hash):
+        link = "http://localhost:800/auth/verify/password_reset"
+        subject = "<h1>Password Verification</h1>"
+        body = f"<p>Click on the <a href={link}>link</a> to reset passsword</p>"
+        message = create_message(recipents=[email], subject=subject, body=body)
+        bg.add_task(mail.send_message, message)
+        return JSONResponse(
+            content={
+                "message": "Check Your Email For Password Resent Link",
+            },
+            status_code=status.HTTP_401_UNAUTHORIZED,
+        )
+
+
+@router.post("/verify/password_reset/{token}")
+async def verify_reset_password(
+    token: str,
+    ResetPassword: ResetPassword,
+    session: AsyncSession = Depends(get_session),
+):
+    token_data = decode_safe_token(token=token)
+    if token_data is None:
+        raise InvalidToken()
+    email = token_data["email"]
+    password_data = ResetPassword.model_dump()
+    new_password = password_data["new_password"]
+    confirm_password = password_data["confirm_passsword"]
+    if new_password != confirm_password:
+        raise PasswordIncorrect()
+    new_password_hash = hash_password(new_password)
+    user = await service.get_user_by_email(email=email, session=session)
+    if user is None:
+        raise UserNotFound()
+    await service.update_info(
+        user=user, info={"password_hash": new_password_hash}, session=session
+    )
+    return JSONResponse(content={"password_reset": "Successful"}, status_code=200)
 
 
 @router.get("/logout")
